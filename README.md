@@ -56,7 +56,7 @@ APK: `app/build/outputs/apk/debug/app-debug.apk`
 
 - запускается на push/pull_request в main/master, вручную (workflow_dispatch) и при push тега *;
 - собирает debug APK (./gradlew assembleDebug);
-- публикует APK как artifact (kinolog-mobile-debug-apk);
+- публикует APK как artifact (kinolog-mobile-<version>-debug.apk);
 - при push тега * автоматически создаёт GitHub Release и прикрепляет APK.
 
 Скачать собранный APK можно во вкладке **Actions** → нужный запуск → **Artifacts**.

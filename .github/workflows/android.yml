@@ -14,6 +14,9 @@ on:
 permissions:
   contents: write
 
+env:
+  APK_NAME_BASE: kinolog-mobile
+
 jobs:
   build-debug-apk:
     name: Build Debug APK
@@ -45,11 +48,30 @@ jobs:
       - name: Build debug APK
         run: ./gradlew --no-daemon assembleDebug
 
+      - name: Prepare versioned APK name
+        id: apk
+        shell: bash
+        run: |
+          set -euo pipefail
+          VERSION="${GITHUB_REF_NAME#v}"
+          if [ "$VERSION" = "main" ] || [ "$VERSION" = "master" ]; then
+            VERSION="dev-${GITHUB_SHA::7}"
+          elif [ "$GITHUB_REF_NAME" = "${GITHUB_REF_NAME#v}" ]; then
+            VERSION="$GITHUB_REF_NAME"
+          fi
+          SAFE_VERSION=$(printf '%s' "$VERSION" | tr -c 'A-Za-z0-9._-' '-')
+          OUT_DIR="app/build/outputs/apk/debug"
+          SRC_APK="$OUT_DIR/app-debug.apk"
+          OUT_APK="$OUT_DIR/${APK_NAME_BASE}-${SAFE_VERSION}-debug.apk"
+          cp "$SRC_APK" "$OUT_APK"
+          echo "apk_path=$OUT_APK" >> "$GITHUB_OUTPUT"
+          echo "apk_name=$(basename "$OUT_APK")" >> "$GITHUB_OUTPUT"
+
       - name: Upload debug APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: kinolog-mobile-debug-apk
-          path: app/build/outputs/apk/debug/*.apk
+          name: ${{ steps.apk.outputs.apk_name }}
+          path: ${{ steps.apk.outputs.apk_path }}
           if-no-files-found: error
 
       - name: Publish GitHub Release
@@ -58,5 +80,4 @@ jobs:
         with:
           name: KinoLog Mobile ${{ github.ref_name }}
           generate_release_notes: true
-          files: |
-            app/build/outputs/apk/debug/*.apk
+          files: ${{ steps.apk.outputs.apk_path }}
