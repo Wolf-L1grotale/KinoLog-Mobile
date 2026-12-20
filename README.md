@@ -52,14 +52,23 @@ APK: `app/build/outputs/apk/debug/app-debug.apk`
 
 ## Автоматическая сборка (GitHub Actions)
 
-В репозитории настроен workflow `.github/workflows/android.yml`:
+В репозитории настроен workflow .github/workflows/android.yml:
 
-- запускается на `push`/`pull_request` в `main`/`master` и вручную (`workflow_dispatch`);
-- собирает debug APK (`./gradlew assembleDebug`);
-- публикует APK как artifact (`kinolog-mobile-debug-apk`).
+- запускается на push/pull_request в main/master, вручную (workflow_dispatch) и при push тега *;
+- собирает debug APK (./gradlew assembleDebug);
+- публикует APK как artifact (kinolog-mobile-debug-apk);
+- при push тега * автоматически создаёт GitHub Release и прикрепляет APK.
 
 Скачать собранный APK можно во вкладке **Actions** → нужный запуск → **Artifacts**.
 
+### Релиз по тегу
+
+`ash
+git tag v1.1.0
+git push origin v1.1.0
+`
+
+После этого GitHub Actions соберёт APK и создаст релиз KinoLog Mobile v1.1.0 с прикреплённым APK.
 ## Отличия от десктопной версии
 
 - Нет автоматического бэкапа по расписанию (APScheduler в 03:00) — синхронизация выполняется по кнопке/после подключения Dropbox.
