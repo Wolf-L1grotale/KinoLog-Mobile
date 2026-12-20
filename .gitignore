@@ -1,0 +1,17 @@
+.gradle/
+build/
+app/build/
+local.properties
+*.apk
+
+# IDE
+.idea/
+*.iml
+
+# Local Gradle/Android
+.DS_Store
+.kotlin/
+
+# Logs/temp
+*.log
+_tail*.txt

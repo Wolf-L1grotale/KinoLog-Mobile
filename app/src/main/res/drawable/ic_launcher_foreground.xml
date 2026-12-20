@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Film frame -->
+    <path
+        android:fillColor="#2b2b2b"
+        android:pathData="M30,26 L78,26 L78,82 L30,82 Z" />
+    <path
+        android:strokeColor="#4CAF50"
+        android:strokeWidth="4"
+        android:pathData="M30,26 L78,26 L78,82 L30,82 Z" />
+    <!-- Perforations -->
+    <path android:fillColor="#4CAF50" android:pathData="M36,30h8v8h-8z" />
+    <path android:fillColor="#4CAF50" android:pathData="M64,30h8v8h-8z" />
+    <path android:fillColor="#4CAF50" android:pathData="M36,70h8v8h-8z" />
+    <path android:fillColor="#4CAF50" android:pathData="M64,70h8v8h-8z" />
+    <!-- Play triangle -->
+    <path android:fillColor="#4CAF50" android:pathData="M46,42 L68,54 L46,66 Z" />
+</vector>
