@@ -69,6 +69,10 @@ class AppConfig(context: Context) {
     // Folder (SAF tree/content URI or absolute path)
     var folderUri: String = ""
 
+    // Plex (e.g. http://192.168.1.10:32400 + X-Plex-Token)
+    var plexUrl: String = ""
+    var plexToken: String = ""
+
     init {
         if (file.exists()) {
             try {
@@ -86,6 +90,8 @@ class AppConfig(context: Context) {
                 if (data.has("webdav_username")) webdavUsername = data.get("webdav_username").asString
                 if (data.has("webdav_password")) webdavPassword = data.get("webdav_password").asString
                 if (data.has("folder_uri")) folderUri = data.get("folder_uri").asString
+                if (data.has("plex_url")) plexUrl = data.get("plex_url").asString
+                if (data.has("plex_token")) plexToken = data.get("plex_token").asString
             } catch (_: Exception) { }
         }
     }
@@ -101,6 +107,8 @@ class AppConfig(context: Context) {
         obj.addProperty("webdav_username", webdavUsername)
         obj.addProperty("webdav_password", webdavPassword)
         obj.addProperty("folder_uri", folderUri)
+        obj.addProperty("plex_url", plexUrl)
+        obj.addProperty("plex_token", plexToken)
         file.writeText(gson.toJson(obj))
     }
 
@@ -109,4 +117,6 @@ class AppConfig(context: Context) {
     fun webdavConfigured(): Boolean = webdavUrl.isNotBlank()
 
     fun folderConfigured(): Boolean = folderUri.isNotBlank()
+
+    fun plexConfigured(): Boolean = plexUrl.isNotBlank() && plexToken.isNotBlank()
 }

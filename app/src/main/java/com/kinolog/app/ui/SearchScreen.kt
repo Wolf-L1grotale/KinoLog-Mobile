@@ -9,11 +9,10 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.activity.OnBackPressedCallback
+import androidx.activity.compose.BackHandler
 import coil.compose.AsyncImage
 import com.kinolog.app.MainActivity
 import com.kinolog.app.api.SearchManager
@@ -24,6 +23,7 @@ import com.kinolog.app.model.SearchResult
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 @Composable
 fun SearchScreen(
@@ -39,29 +39,18 @@ fun SearchScreen(
     var errors by remember { mutableStateOf<List<String>>(emptyList()) }
     var searching by remember { mutableStateOf(false) }
     var addTarget by remember { mutableStateOf<SearchResult?>(null) }
-    val manager = SearchManager(config)
+    val manager = remember(config.omdbKey, config.kinopoiskToken, config.plexUrl, config.plexToken) { SearchManager(config) }
 
     // Back closes the "add to collection" dialog before leaving the screen.
-    LaunchedEffect(activity, addTarget) {
-        if (addTarget == null) return@LaunchedEffect
-        val callback = object : OnBackPressedCallback(true) {
-            override fun handleOnBackPressed() {
-                addTarget = null
-            }
-        }
-        activity.onBackPressedDispatcher.addCallback(callback)
-        try {
-        } finally {
-            callback.remove()
-        }
-    }
+    BackHandler(enabled = addTarget != null) { addTarget = null }
 
     Column(modifier = Modifier.fillMaxWidth().padding(12.dp)) {
         TextField(
             value = query,
             onValueChange = { query = it },
-            placeholder = { Text("Название, аниме или ссылка (IMDB, КиноПоиск, Shikimori)") },
-            modifier = Modifier.fillMaxWidth()
+            placeholder = { Text("Название, ссылка (IMDB, Кинопоиск, Shikimori) или запрос для Plex") },
+            modifier = Modifier.fillMaxWidth(),
+            singleLine = true
         )
 
         Row(
@@ -70,24 +59,35 @@ fun SearchScreen(
                 .horizontalScroll(rememberScrollState()),
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            Chip("Всё", type == "all") { type = "all" }
+            Chip("Все", type == "all") { type = "all" }
             Chip("Фильмы", type == "movie") { type = "movie" }
             Chip("Сериалы", type == "tv") { type = "tv" }
             Chip("Аниме", type == "anime") { type = "anime" }
+            Chip("Plex", type == "plex") { type = "plex" }
         }
 
         Button(
             onClick = {
-                if (query.isBlank()) return@Button
+                val q = query.trim()
+                if (q.isBlank() || searching) return@Button
                 searching = true
+                errors = emptyList()
+                results = emptyList()
                 CoroutineScope(Dispatchers.IO).launch {
-                    val resp = manager.search(query.trim(), type)
-                    results = resp.results
-                    errors = resp.errors
-                    searching = false
+                    val resp = try {
+                        manager.search(q, type)
+                    } catch (e: Exception) {
+                        SearchManager.SearchResponse(emptyList(), listOf("search: ${e.message ?: "ошибка"}"), null)
+                    }
+                    withContext(Dispatchers.Main) {
+                        results = resp.results
+                        errors = resp.errors
+                        searching = false
+                    }
                 }
             },
-            modifier = Modifier.padding(top = 8.dp)
+            modifier = Modifier.padding(top = 8.dp),
+            enabled = !searching
         ) {
             Text(if (searching) "Поиск..." else "Найти")
         }
@@ -95,7 +95,7 @@ fun SearchScreen(
         if (errors.isNotEmpty()) {
             Text(
                 errors.joinToString("\n"),
-                color = Color(0xFF888888),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
                 fontSize = 12.sp,
                 modifier = Modifier.padding(top = 8.dp)
             )
@@ -109,12 +109,13 @@ fun SearchScreen(
     }
 
     if (addTarget != null) {
-        AddDialog(addTarget!!, db, covers) { id ->
+        AddDialog(addTarget!!, db, covers, onDismiss = { addTarget = null }) { id ->
             addTarget = null
             onAdded(id)
         }
     }
 }
+
 @Composable
 private fun SearchResultRow(result: SearchResult, onAdd: () -> Unit) {
     Surface(
@@ -133,15 +134,15 @@ private fun SearchResultRow(result: SearchResult, onAdd: () -> Unit) {
             Column(modifier = Modifier.weight(1f).padding(start = 10.dp)) {
                 Text(result.title, fontWeight = FontWeight.Bold)
                 if (result.originalTitle.isNotEmpty() && result.originalTitle != result.title) {
-                    Text(result.originalTitle, color = Color(0xFF888888), fontSize = 12.sp)
+                    Text(result.originalTitle, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
                 }
                 Text(
-                    "${typeLabel(result.mediaType)} · ${result.releaseDate} · ★ ${result.voteAverage} · источник: ${result.source}",
-                    color = Color(0xFF888888),
+                    "${typeLabel(result.mediaType)} • ${result.releaseDate} • ★ ${result.voteAverage} • источник: ${result.source}",
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                     fontSize = 12.sp
                 )
                 if (result.overview.isNotEmpty()) {
-                    Text(result.overview, maxLines = 3, fontSize = 12.sp, color = Color(0xFFAAAAAA))
+                    Text(result.overview, maxLines = 3, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurface)
                 }
             }
             Button(onClick = onAdd) { Text("Добавить") }
@@ -150,13 +151,14 @@ private fun SearchResultRow(result: SearchResult, onAdd: () -> Unit) {
 }
 
 @Composable
-private fun AddDialog(result: SearchResult, db: Database, covers: CoverStore, onAdded: (Long) -> Unit) {
+private fun AddDialog(result: SearchResult, db: Database, covers: CoverStore, onDismiss: () -> Unit, onAdded: (Long) -> Unit) {
     var status by remember { mutableStateOf("watching") }
     var season by remember { mutableStateOf("1") }
     var episode by remember { mutableStateOf("1") }
     var notes by remember { mutableStateOf("") }
+    var saving by remember { mutableStateOf(false) }
 
-    KinoDialog(onDismiss = { }) {
+    KinoDialog(onDismiss = onDismiss) {
         Text("Добавить «${result.title}»", fontWeight = FontWeight.Bold)
         Row(
             modifier = Modifier
@@ -196,31 +198,38 @@ private fun AddDialog(result: SearchResult, db: Database, covers: CoverStore, on
                 .fillMaxWidth()
                 .padding(top = 8.dp)
         )
-        Row(modifier = Modifier.padding(top = 12.dp)) {
+        Row(modifier = Modifier.padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            TextButton(onClick = onDismiss, enabled = !saving) { Text("Отмена") }
             Button(onClick = {
+                if (saving) return@Button
+                saving = true
                 CoroutineScope(Dispatchers.IO).launch {
-                    val imgs = covers.downloadTitleImages(
-                        result.tmdbId, result.posterPath, result.backdropPath
-                    )
-                    db.addTitle(
-                        result.tmdbId, result.imdbId, result.title, result.originalTitle,
-                        result.mediaType, result.posterPath, result.backdropPath,
-                        imgs["poster"], imgs["backdrop"],
-                        result.overview, result.releaseDate, result.voteAverage,
-                        result.totalSeasons, result.totalEpisodes
-                    )
-                    db.updateTitle(
-                        result.tmdbId,
-                        mapOf<String, Any?>(
-                            "current_status" to status,
-                            "current_season" to (season.toIntOrNull() ?: 1),
-                            "current_episode" to (episode.toIntOrNull() ?: 1),
-                            "notes" to notes
+                    try {
+                        val imgs = covers.downloadTitleImages(
+                            result.tmdbId, result.posterPath, result.backdropPath
                         )
-                    )
-                    onAdded(result.tmdbId)
+                        db.addTitle(
+                            result.tmdbId, result.imdbId, result.title, result.originalTitle,
+                            result.mediaType, result.posterPath, result.backdropPath,
+                            imgs["poster"], imgs["backdrop"],
+                            result.overview, result.releaseDate, result.voteAverage,
+                            result.totalSeasons, result.totalEpisodes
+                        )
+                        db.updateTitle(
+                            result.tmdbId,
+                            mapOf<String, Any?>(
+                                "current_status" to status,
+                                "current_season" to (season.toIntOrNull() ?: 1),
+                                "current_episode" to (episode.toIntOrNull() ?: 1),
+                                "notes" to notes
+                            )
+                        )
+                        withContext(Dispatchers.Main) { onAdded(result.tmdbId) }
+                    } finally {
+                        withContext(Dispatchers.Main) { saving = false }
+                    }
                 }
-            }) { Text("Добавить") }
+            }, enabled = !saving) { Text(if (saving) "Сохранение..." else "Добавить") }
         }
     }
 }

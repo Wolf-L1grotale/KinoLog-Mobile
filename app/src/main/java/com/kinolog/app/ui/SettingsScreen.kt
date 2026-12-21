@@ -78,6 +78,8 @@ fun SettingsScreen(
 ) {
     var omdbKey by remember { mutableStateOf(config.omdbKey) }
     var kpToken by remember { mutableStateOf(config.kinopoiskToken) }
+    var plexUrl by remember { mutableStateOf(config.plexUrl) }
+    var plexToken by remember { mutableStateOf(config.plexToken) }
     var dbxKey by remember { mutableStateOf(config.dropboxKey) }
     var dbxRedirect by remember { mutableStateOf(config.dropboxRedirect) }
     var webdavUrl by remember { mutableStateOf(config.webdavUrl) }
@@ -145,6 +147,8 @@ fun SettingsScreen(
     fun saveConfig() {
         config.omdbKey = omdbKey
         config.kinopoiskToken = kpToken
+        config.plexUrl = plexUrl.trim().trimEnd('/')
+        config.plexToken = plexToken.trim()
         config.dropboxKey = dbxKey
         config.dropboxRedirect = dbxRedirect
         config.webdavUrl = webdavUrl.trim()
@@ -403,6 +407,9 @@ fun SettingsScreen(
                     Text("Метаданные и оценки", fontWeight = FontWeight.Medium, fontSize = 13.sp, modifier = Modifier.padding(top = 12.dp))
                     OutlinedTextField(value = omdbKey, onValueChange = { omdbKey = it }, label = { Text("OMDB_API_KEY (опционально)") }, singleLine = true, modifier = Modifier.fillMaxWidth().padding(top = 6.dp))
                     OutlinedTextField(value = kpToken, onValueChange = { kpToken = it }, label = { Text("KINOPOISK_API_TOKEN (опционально)") }, singleLine = true, modifier = Modifier.fillMaxWidth().padding(top = 6.dp))
+                    Text("Plex (поиск по вашей медиатеке)", fontWeight = FontWeight.Medium, fontSize = 13.sp, modifier = Modifier.padding(top = 12.dp))
+                    OutlinedTextField(value = plexUrl, onValueChange = { plexUrl = it }, label = { Text("Plex URL (например http://192.168.1.10:32400)") }, singleLine = true, modifier = Modifier.fillMaxWidth().padding(top = 6.dp))
+                    OutlinedTextField(value = plexToken, onValueChange = { plexToken = it }, label = { Text("X-Plex-Token") }, singleLine = true, visualTransformation = if (showSecrets) VisualTransformation.None else PasswordVisualTransformation(), modifier = Modifier.fillMaxWidth().padding(top = 6.dp))
                     Text("Приложение Dropbox (PKCE, без секрета)", fontWeight = FontWeight.Medium, fontSize = 13.sp, modifier = Modifier.padding(top = 12.dp))
                     Text("App key задан по умолчанию.", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp, modifier = Modifier.padding(top = 4.dp))
                     if (secretMenu) {
